@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import asdict
 from datetime import datetime
 import json
@@ -47,35 +46,10 @@ def render_markdown(report: ScanReport) -> str:
             ])
         lines.append("")
 
-    if not report.findings:
+    if report.findings:
+        lines.extend(_render_priorities(report.findings))
+    else:
         lines.extend(["## Status", "", _empty_status(report), ""])
-        if report.automation_decisions:
-            lines.extend(_render_automation_decisions(report))
-        if report.execution_results:
-            lines.extend(_render_execution_results(report))
-        lines.extend(_render_guardrails(report))
-        return "\n".join(lines).rstrip() + "\n"
-
-    counts = Counter(finding.severity for finding in report.findings)
-    lines.extend(
-        [
-            "## Summary",
-            "",
-            f"- High: {counts.get('high', 0)}",
-            f"- Medium: {counts.get('medium', 0)}",
-            f"- Low: {counts.get('low', 0)}",
-            "",
-        ]
-    )
-
-    for severity in ["high", "medium", "low"]:
-        group = [finding for finding in report.findings if finding.severity == severity]
-        if not group:
-            continue
-        lines.extend([f"## {severity.title()} Priority", ""])
-        for finding in group:
-            lines.extend(_render_finding(finding))
-        lines.append("")
 
     if report.automation_decisions:
         lines.extend(_render_automation_decisions(report))
@@ -94,6 +68,26 @@ def render_json(report: ScanReport) -> str:
 
 def report_timestamp() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _render_priorities(findings: list[Finding]) -> list[str]:
+    # Keep scan order within each priority. The queue above refers to the
+    # original finding indices, so sorting the input would invalidate its links.
+    groups: dict[str, list[Finding]] = {"high": [], "medium": [], "low": []}
+    for finding in findings:
+        if finding.severity in groups:
+            groups[finding.severity].append(finding)
+
+    lines = ["## Summary", ""]
+    lines.extend(f"- {name.title()}: {len(group)}" for name, group in groups.items())
+    lines.append("")
+    for name, group in groups.items():
+        if group:
+            lines.extend([f"## {name.title()} Priority", ""])
+            for finding in group:
+                lines.extend(_render_finding(finding))
+            lines.append("")
+    return lines
 
 
 def _render_finding(finding: Finding) -> list[str]:
@@ -207,15 +201,15 @@ def _render_automation_decisions(report: ScanReport) -> list[str]:
 def _render_execution_results(report: ScanReport) -> list[str]:
     lines = ["## Execution Results", ""]
     for result in report.execution_results:
-        command = _field(result, "command") or []
+        command = result.command or []
         command_text = " ".join(command) if command else "(none)"
         lines.extend(
             [
-                f"- {_field(result, 'decision').title}",
-                f"  - Status: `{_field(result, 'status')}`",
+                f"- {result.decision.title}",
+                f"  - Status: `{result.status}`",
                 f"  - Command: `{command_text}`",
-                f"  - Detail: {_field(result, 'detail')}",
-                f"  - Rollback: {_field(result, 'rollback_hint')}",
+                f"  - Detail: {result.detail}",
+                f"  - Rollback: {result.rollback_hint}",
             ]
         )
     lines.append("")
@@ -239,7 +233,3 @@ def _render_guardrails(report: ScanReport) -> list[str]:
         ]
     )
     return lines
-
-
-def _field(result, name: str):
-    return getattr(result, name)
