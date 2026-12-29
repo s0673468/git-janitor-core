@@ -37,6 +37,23 @@ class DeliveryQueueTests(unittest.TestCase):
         self.assertIn("b" * 40, queue[2].evidence[1])
         self.assertIn("a" * 40, queue[1].evidence[1])
 
+    def test_priorities_keep_evidence_order_and_render_empty_counts(self):
+        report = self.report()
+        before = report.to_dict()
+        priorities = render_markdown(report).split("## Summary", 1)[1]
+        self.assertIn("- High: 3\n- Medium: 0\n- Low: 1", priorities)
+        self.assertNotIn("## Medium Priority", priorities)
+        labels = ["## High Priority", "Green", "Dirty", "Partial", "## Low Priority", "Candidate"]
+        offsets = [priorities.index(label) for label in labels]
+        self.assertEqual(offsets, sorted(offsets))
+        self.assertEqual(report.to_dict(), before)
+        self.assertEqual(priorities.count("## Automation Guardrails"), 1)
+
+        empty = render_markdown(ScanReport("sample", [], [], []))
+        self.assertIn("## Status", empty)
+        self.assertNotIn("## Summary", empty)
+        self.assertEqual(empty.count("## Automation Guardrails"), 1)
+
     def test_gq15_reports_reproduce_without_mutating_input(self):
         report = self.report()
         before = report.to_dict()

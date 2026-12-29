@@ -25,13 +25,24 @@ make check PYTHON=.venv/bin/python        # ruff + offline unittest suite
 make lint-workflows ACTIONLINT=/absolute/path/to/actionlint
 ```
 
-- While iterating: `PYTHONPATH=src python3 -m unittest discover -s tests` on the
-  affected tests. Hosted CI (`.github/workflows/test.yml`, Python 3.12) runs
+- Run one fixture file with
+  `PYTHONPATH=src python3 -m unittest discover -s tests -p test_delivery_queue.py`.
+  Hosted CI (`.github/workflows/test.yml`, Python 3.12) runs
   `make check` and is the full required gate; `source-safety.yml` runs a secret
   scan over history and dependency review.
 - `make mutation` is deliberately manual and CPU-heavy; it is not the CI gate.
 - The suite is offline: synthetic GitHub responses, generated temporary Git
   repositories and invented owners and paths. No credentials are needed.
+
+Use this map inside `src/git_janitor/`. Swap the filename in the command above.
+
+| Symptom | First module to read | Test under `tests/` |
+| --- | --- | --- |
+| Unexpected finding | `classify.py` | `test_classify.py` |
+| Unexpected evaluation | `agent_ops_eval.py` | `test_agent_ops_eval.py` |
+| Action ran or was refused | `execute.py` | `test_execute.py` |
+| Unclear branch or worktree state | `closeout_facts.py` | `test_closeout_facts.py` |
+| Wrong queue order or report | `delivery_queue.py`, `report.py` | `test_delivery_queue.py` |
 
 ## What must not break
 
